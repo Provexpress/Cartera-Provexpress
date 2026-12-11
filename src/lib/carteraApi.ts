@@ -91,7 +91,7 @@ const AGING_ORDER: AgeBucketKey[] = [
   'MAS_180',
 ];
 
-function getErpEndpointUrl(endpoint: string, queryParams?: Record<string, string>): string {
+export function getErpEndpointUrl(endpoint: string, queryParams?: Record<string, string>): string {
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   let base = typeof window !== 'undefined' ? `/erp-api${cleanEndpoint}` : `http://152.200.146.226:50010${cleanEndpoint}`;
 

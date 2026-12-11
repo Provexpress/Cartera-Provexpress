@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Download,
+  FileSpreadsheet,
   Filter,
   Layers,
   LayoutDashboard,
@@ -63,6 +64,7 @@ const InvoiceDetailModal = lazy(() => import('./components/InvoiceDetailModal').
 const EmailNotificationModal = lazy(() => import('./components/EmailNotificationModal').then((m) => ({ default: m.EmailNotificationModal })));
 const DianNotificationModal = lazy(() => import('./components/DianNotificationModal').then((m) => ({ default: m.DianNotificationModal })));
 const ClientesView = lazy(() => import('./components/ClientesView').then((m) => ({ default: m.ClientesView })));
+const InformeGermanView = lazy(() => import('./components/InformeGermanView').then((m) => ({ default: m.InformeGermanView })));
 import { DateControlBar, type DatePreset, type DateCriterion } from './components/DateControlBar';
 
 function ViewSkeleton() {
@@ -102,7 +104,7 @@ function ViewSkeleton() {
   );
 }
 
-type ViewMode = 'gestion' | 'evolucion' | 'facturas' | 'grupos' | 'recibos' | 'notas' | 'clientes';
+type ViewMode = 'gestion' | 'evolucion' | 'facturas' | 'grupos' | 'recibos' | 'notas' | 'clientes' | 'informe_german';
 
 const AGING_ORDER: AgeBucketKey[] = [
   'CORRIENTE',
@@ -160,7 +162,7 @@ function SelectFilter({
 const getInitialView = (): ViewMode => {
   if (typeof window !== 'undefined') {
     const hash = window.location.hash.replace('#', '') as ViewMode;
-    const validViews: ViewMode[] = ['gestion', 'evolucion', 'facturas', 'grupos', 'recibos', 'notas', 'clientes'];
+    const validViews: ViewMode[] = ['gestion', 'evolucion', 'facturas', 'grupos', 'recibos', 'notas', 'clientes', 'informe_german'];
     if (validViews.includes(hash)) return hash;
     try {
       const saved = sessionStorage.getItem('cartera_view') as ViewMode;
@@ -200,7 +202,7 @@ export function App() {
   useEffect(() => {
     const handleHash = () => {
       const hash = window.location.hash.replace('#', '') as ViewMode;
-      const validViews: ViewMode[] = ['gestion', 'evolucion', 'facturas', 'grupos', 'recibos', 'notas', 'clientes'];
+      const validViews: ViewMode[] = ['gestion', 'evolucion', 'facturas', 'grupos', 'recibos', 'notas', 'clientes', 'informe_german'];
       if (validViews.includes(hash)) {
         setViewRaw(hash);
       }
@@ -587,7 +589,7 @@ export function App() {
   }, [carteraData, selectedGrupo, selectedDirector]);
 
   // Vistas auxiliares independientes que cuentan con su propio header y filtros
-  const isDedicatedAuxView = view === 'recibos' || view === 'notas' || view === 'clientes';
+  const isDedicatedAuxView = view === 'recibos' || view === 'notas' || view === 'clientes' || view === 'informe_german';
   const isCohortView = view === 'evolucion' || view === 'gestion';
   const showHeroBanner = !isDedicatedAuxView;
   const showCarteraDateBar = view === 'facturas' || view === 'grupos';
@@ -850,6 +852,17 @@ export function App() {
               <span className="nav-tab-badge purple">
                 {formatNumber(filteredNotas.length)}
               </span>
+            </button>
+
+            <button
+              type="button"
+              className={view === 'informe_german' ? 'active' : ''}
+              onClick={() => setView('informe_german')}
+              title="Informe Germán: Proyección de recaudo, Tesorería, CxP por edades y Gestión Crítica (+60d / +$20M)"
+            >
+              <FileSpreadsheet size={15} />
+              <span>Informe Germán</span>
+              <span className="nav-tab-badge blue">Gerencial</span>
             </button>
           </nav>
 
@@ -1254,6 +1267,14 @@ export function App() {
                 customers={filteredMetrics.customers}
                 allRecords={carteraData.records}
                 currentUser={user}
+                onSelectRecord={setSelectedInvoice}
+              />
+            )}
+
+            {/* VISTA 8: INFORME GERMÁN */}
+            {view === 'informe_german' && (
+              <InformeGermanView
+                carteraData={carteraData}
                 onSelectRecord={setSelectedInvoice}
               />
             )}
