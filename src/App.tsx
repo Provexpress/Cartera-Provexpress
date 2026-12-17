@@ -1,28 +1,22 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpDown,
-  Building,
   Calendar,
   CalendarClock,
   CalendarRange,
-  CheckCircle2,
   ChevronDown,
   Download,
-  FileSpreadsheet,
   Filter,
-  Layers,
   LayoutDashboard,
   Loader2,
   LogIn,
   LogOut,
   Mail,
-  Percent,
   RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
   TrendingUp,
-  Users,
   X,
   Zap,
 } from 'lucide-react';
@@ -52,6 +46,7 @@ import { AgingCards } from './components/AgingCards';
 import { ActividadDelDiaWidget } from './components/ActividadDelDiaWidget';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { ScrollToTopButton } from './components/ScrollToTopButton';
+import { TopbarNav, type AppViewMode } from './components/TopbarNav';
 
 // Carga diferida (React.lazy) para mantener el arranque ultrarrápido (< 200 KB)
 const CarteraCharts = lazy(() => import('./components/CarteraCharts').then((m) => ({ default: m.CarteraCharts })));
@@ -105,7 +100,7 @@ function ViewSkeleton() {
   );
 }
 
-type ViewMode = 'gestion' | 'evolucion' | 'facturas' | 'grupos' | 'recibos' | 'notas' | 'clientes' | 'informe_german';
+type ViewMode = AppViewMode;
 
 const AGING_ORDER: AgeBucketKey[] = [
   'CORRIENTE',
@@ -771,102 +766,17 @@ export function App() {
             </div>
           </div>
 
-          {/* BARRA DE MENÚ PRINCIPAL ARRIBA (SEGMENTED NAV ESTILO REMISIONES) */}
-          <nav className="segmented-nav" aria-label="Vistas del sistema" style={{ overflowX: 'auto', scrollbarWidth: 'none' }}>
-            <button
-              type="button"
-              className={view === 'gestion' ? 'active' : ''}
-              onClick={() => setView('gestion')}
-              title="Gestión operativa día a día del proceso (Cartera activa en vivo, recaudos y nuevas emisiones)"
-            >
-              <CalendarRange size={15} />
-              <span>Gestión Día a Día</span>
-              <span className="nav-tab-badge green">En Vivo</span>
-            </button>
-
-            <button
-              type="button"
-              className={view === 'evolucion' ? 'active' : ''}
-              onClick={() => setView('evolucion')}
-              title="Seguimiento exclusivo a la cartera recibida al 06/10/2026 (Base fija entregada)"
-            >
-              <TrendingUp size={15} />
-              <span>Evolución (Base 06/10)</span>
-            </button>
-
-            <button
-              type="button"
-              className={view === 'facturas' ? 'active' : ''}
-              onClick={() => setView('facturas')}
-              title="Lista detallada de facturas abiertas"
-            >
-              <Layers size={15} />
-              <span>Facturas</span>
-              <span className="nav-tab-badge blue">
-                {formatNumber(filteredRecords.length)}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={view === 'grupos' ? 'active' : ''}
-              onClick={() => setView('grupos')}
-              title="Supervisión por grupos y directores comerciales"
-            >
-              <Building size={15} />
-              <span>Grupos</span>
-            </button>
-
-            <button
-              type="button"
-              className={view === 'clientes' ? 'active' : ''}
-              onClick={() => setView('clientes')}
-              title="Directorio de clientes y actualización de contactos de tesorería"
-            >
-              <Users size={15} />
-              <span>Clientes & Tesorería</span>
-              <span className="nav-tab-badge blue">
-                {formatNumber(filteredMetrics ? filteredMetrics.customers.length : 0)}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={view === 'recibos' ? 'active' : ''}
-              onClick={() => setView('recibos')}
-              title="Recibos de caja y comprobantes de recaudo"
-            >
-              <CheckCircle2 size={15} />
-              <span>Recibos</span>
-              <span className="nav-tab-badge green">
-                {formatNumber(filteredRecibos.length)}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={view === 'notas' ? 'active' : ''}
-              onClick={() => setView('notas')}
-              title="Notas crédito del período"
-            >
-              <Percent size={15} />
-              <span>Notas Crédito</span>
-              <span className="nav-tab-badge purple">
-                {formatNumber(filteredNotas.length)}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className={view === 'informe_german' ? 'active' : ''}
-              onClick={() => setView('informe_german')}
-              title="Informe Germán: Proyección de recaudo, Tesorería, CxP por edades y Gestión Crítica (+60d / +$20M)"
-            >
-              <FileSpreadsheet size={15} />
-              <span>Informe Germán</span>
-              <span className="nav-tab-badge blue">Gerencial</span>
-            </button>
-          </nav>
+          {/* BARRA DE MENÚ PRINCIPAL AGRUPADA (SIN CORTES NI DESBORDAMIENTOS) */}
+          <TopbarNav
+            view={view}
+            onSelectView={setView}
+            counts={{
+              facturas: filteredRecords.length,
+              clientes: filteredMetrics ? filteredMetrics.customers.length : 0,
+              recibos: filteredRecibos.length,
+              notas: filteredNotas.length,
+            }}
+          />
 
           {/* Acciones Rápidas y Usuario */}
           <div className="topbar-right" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1300,6 +1210,7 @@ export function App() {
             carteraData={carteraData}
             targetGroup={emailTargetGroup}
             targetExecutive={emailTargetExec}
+            currentUserEmail={user?.email}
             onClose={() => {
               setEmailModalOpen(false);
               setEmailTargetGroup(undefined);
