@@ -26,6 +26,7 @@ import {
   LOGO_PROVEXPRESS_BASE64,
   AVATAR_MAN_BASE64,
   AVATAR_WOMAN_BASE64,
+  BANNER_PAGOS_BASE64,
 } from './commercialEmailAssets';
 
 export const OFFICIAL_SENDER_EMAIL = 'c.estrategica@provexpress.com.co';
@@ -74,6 +75,17 @@ export async function sendMailViaGraph(
       contentBytes: AVATAR_MAN_BASE64,
       isInline: true,
       contentId: 'avatar_man',
+    });
+  }
+
+  if (payload.htmlBody.includes('cid:banner_pagos')) {
+    attachments.push({
+      '@odata.type': '#microsoft.graph.fileAttachment',
+      name: 'banner_pagos_provexpress.jpg',
+      contentType: 'image/jpeg',
+      contentBytes: BANNER_PAGOS_BASE64,
+      isInline: true,
+      contentId: 'banner_pagos',
     });
   }
 

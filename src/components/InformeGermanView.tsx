@@ -686,7 +686,7 @@ export function InformeGermanView({ carteraData, onSelectRecord }: Props) {
   };
 
   const handleResetDefaults = () => {
-    if (window.confirm('¿Restaurar todos los parámetros editables del Informe Germán a los valores base del Excel?')) {
+    if (window.confirm('¿Restaurar todos los parámetros editables del Informe Semanal a los valores base?')) {
       setInputs(DEFAULT_EDITABLE_STATE);
     }
   };
@@ -724,10 +724,10 @@ export function InformeGermanView({ carteraData, onSelectRecord }: Props) {
             }}
           >
             <FileSpreadsheet size={13} />
-            <span>INFORME GERMÁN · GERENCIA FINANCIERA & TESORERÍA · CORTE {carteraData.fechaCorte}</span>
+            <span>INFORME SEMANAL · GERENCIA FINANCIERA & TESORERÍA · CORTE {carteraData.fechaCorte}</span>
           </div>
           <h1 style={{ fontSize: 26, fontWeight: 850, margin: '8px 0 4px', color: '#ffffff' }}>
-            Tablero Ejecutivo de Recaudo, Tesorería y Gestión Crítica
+            Informe Semanal de Recaudo, Tesorería y Gestión Crítica
           </h1>
           <p style={{ margin: 0, color: '#dbeafe', fontSize: 13 }}>
             Réplica operativa de la plantilla gerencial cruzada en vivo con SISGerente (CxC, Recibos de Caja, CxP por Edades y Contactos/Recordatorios).
@@ -785,7 +785,7 @@ export function InformeGermanView({ carteraData, onSelectRecord }: Props) {
       </div>
 
       {/* BARRA RÁPIDA DE SALTO ENTRE BLOQUES (STICKY QUICK-NAV) */}
-      <nav className="german-quick-nav custom-scroll" aria-label="Navegación rápida Informe Germán">
+      <nav className="german-quick-nav custom-scroll" aria-label="Navegación rápida Informe Semanal">
         <span style={{ fontSize: 11, fontWeight: 800, color: '#64748b', textTransform: 'uppercase', marginRight: 4, flexShrink: 0 }}>
           Ir a:
         </span>

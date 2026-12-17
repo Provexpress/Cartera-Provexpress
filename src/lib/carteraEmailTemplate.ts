@@ -13,6 +13,7 @@ import { ESTRUCTURA_COMERCIAL_2026, resolveCommercialOrDirector } from './commer
 import {
   AVATAR_MAN_DATA_URI,
   AVATAR_WOMAN_DATA_URI,
+  BANNER_PAGOS_DATA_URI,
   LOGO_PROVEXPRESS_DATA_URI,
 } from './commercialEmailAssets';
 import { normalizeNit } from './sisgerenteApi';
@@ -73,6 +74,7 @@ function getAssets(forWebPreview: boolean, genero: 'M' | 'F') {
   const isFemale = genero === 'F';
   return {
     logoSrc: forWebPreview ? LOGO_PROVEXPRESS_DATA_URI : 'cid:logo_provexpress',
+    bannerPagosSrc: forWebPreview ? BANNER_PAGOS_DATA_URI : 'cid:banner_pagos',
     avatarSrc: forWebPreview
       ? isFemale
         ? AVATAR_WOMAN_DATA_URI
@@ -595,12 +597,12 @@ function buildClientEmail(options: EmailTemplateOptions): { subject: string; htm
 
   const visibleInvoices = classified.slice(0, 25);
   const remainingCount = classified.length - visibleInvoices.length;
-  const { logoSrc } = getAssets(forWebPreview, 'M');
+  const { logoSrc, bannerPagosSrc } = getAssets(forWebPreview, 'M');
   const formattedCutoff = formatCutoffPretty(carteraData.fechaCorte);
 
   const rowsHtml =
     visibleInvoices.length === 0
-      ? `<tr><td colspan="5" style="padding: 20px; text-align: center; color: #15803D; font-weight: 700;">Actualmente su cuenta se encuentra al día sin facturas pendientes.</td></tr>`
+      ? `<tr><td colspan="4" style="padding: 22px; text-align: center; color: #15803D; font-weight: 700;">Actualmente su cuenta se encuentra al día sin facturas pendientes.</td></tr>`
       : visibleInvoices
           .map(({ record: r, bucket, daysUntilDue }, idx) => {
             const bg = idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC';
@@ -610,30 +612,32 @@ function buildClientEmail(options: EmailTemplateOptions): { subject: string; htm
             if (bucket === 'mora') {
               badgeBg = '#FEE2E2';
               badgeColor = '#B91C1C';
-              badgeText = `En mora (${r.diasVencimientoCalc} días)`;
+              badgeText = `En mora · ${r.diasVencimientoCalc} días`;
             } else if (bucket === 'por_vencer') {
               badgeBg = '#FEF3C7';
               badgeColor = '#B45309';
-              badgeText = daysUntilDue === 0 ? 'Vence hoy' : `Por vencer (${daysUntilDue}d)`;
+              badgeText = daysUntilDue === 0 ? 'Vence hoy' : `Por vencer · ${daysUntilDue} días`;
             }
+
+            const fEmision = r.Fecha_Emision ? r.Fecha_Emision.split('T')[0] : '—';
+            const fVenc = r.Fecha_Vencimiento ? r.Fecha_Vencimiento.split('T')[0] : '—';
 
             return `
             <tr style="background-color: ${bg}; border-bottom: 1px solid #E2E8F0;">
-              <td style="padding: 9px 12px; font-weight: 800; color: #003366; font-size: 12px;">
-                ${escapeHtml(r.Prefijo)} ${r.Numero}
+              <td style="padding: 10px 14px; font-family: 'Segoe UI', Arial, sans-serif;">
+                <div style="font-weight: 850; color: #003366; font-size: 13px;">${escapeHtml(r.Prefijo)} ${r.Numero}</div>
+                <div style="font-size: 10.5px; color: #64748B; margin-top: 1px;">${escapeHtml(r.Tipo_Documento || 'Factura Venta')}</div>
+                <div style="font-size: 10.5px; color: #475569; margin-top: 2px;">Emisión: ${fEmision} &nbsp;·&nbsp; Vence: <strong>${fVenc}</strong></div>
               </td>
-              <td style="padding: 9px 10px; text-align: center; color: #475569; font-size: 11.5px;">
-                ${r.Fecha_Emision ? r.Fecha_Emision.split('T')[0] : '—'}
+              <td style="padding: 10px 10px; text-align: center; font-size: 11.5px; color: #475569;">
+                ${r.Plazo_Pago || 0} días
               </td>
-              <td style="padding: 9px 10px; text-align: center; font-weight: 700; color: #1E293B; font-size: 11.5px;">
-                ${r.Fecha_Vencimiento ? r.Fecha_Vencimiento.split('T')[0] : '—'}
-              </td>
-              <td style="padding: 9px 10px; text-align: center;">
-                <span style="display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 750; background-color: ${badgeBg}; color: ${badgeColor}; white-space: nowrap;">
+              <td style="padding: 10px 10px; text-align: center;">
+                <span style="display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 750; background-color: ${badgeBg}; color: ${badgeColor}; white-space: nowrap;">
                   ${badgeText}
                 </span>
               </td>
-              <td style="padding: 9px 12px; text-align: right; font-weight: 850; color: ${bucket === 'mora' ? '#B91C1C' : '#0F172A'}; font-size: 12.5px;">
+              <td style="padding: 10px 14px; text-align: right; font-weight: 850; color: ${bucket === 'mora' ? '#B91C1C' : '#0F172A'}; font-size: 13px; white-space: nowrap;">
                 ${formatCurrency(r.Valor_Saldo)}
               </td>
             </tr>`;
@@ -641,113 +645,187 @@ function buildClientEmail(options: EmailTemplateOptions): { subject: string; htm
           .join('');
 
   const inner = `
-    <!-- ENCABEZADO CORPORATIVO FORMAL PARA CLIENTE -->
+    <!-- 1. TÍTULO SUPERIOR Y CABECERA FORMAL ESTILO ESTADO DE CUENTA -->
     <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="border-bottom: 2px solid #003366; padding-bottom: 16px; margin-bottom: 18px;">
       <tr>
-        <td width="160" valign="middle">
-          <img src="${logoSrc}" width="144" style="display: block; border: 0; width: 144px; height: auto;" alt="Provexpress S.A.S." />
+        <td valign="top" width="56%">
+          <div style="font-size: 24px; font-weight: 900; color: #003366; letter-spacing: -0.02em; margin-bottom: 10px;">
+            Estado de cuenta
+          </div>
+          <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.04em;">
+            Señores
+          </div>
+          <div style="font-size: 16px; font-weight: 850; color: #0F172A; margin-top: 2px;">
+            ${escapeHtml(empresa)}
+          </div>
+          ${
+            nitLabel
+              ? `<div style="font-size: 12px; color: #475569; margin-top: 2px;">NIT: <strong>${escapeHtml(nitLabel)}</strong></div>`
+              : ''
+          }
         </td>
-        <td valign="middle" style="padding-left: 14px;">
-          <div style="font-size: 11px; font-weight: 800; color: #0284C7; text-transform: uppercase; letter-spacing: 0.06em;">
-            PROVEXPRESS S.A.S. · ESTADO DE CUENTA OFICIAL
-          </div>
-          <h1 style="margin: 4px 0 4px 0; font-size: 22px; font-weight: 900; color: #003366; line-height: 1.2;">
-            Resumen de Facturas Pendientes de Pago
-          </h1>
-          <div style="font-size: 12px; color: #475569;">
-            Corte al <strong>${formattedCutoff}</strong> · Cliente: <strong>${escapeHtml(empresa)}</strong> ${nitLabel ? `(NIT ${escapeHtml(nitLabel)})` : ''}
-          </div>
-        </td>
-        <td width="150" align="right" valign="middle">
-          <div style="display: inline-block; background-color: #F0F7FF; border: 1.5px solid #BFDBFE; border-radius: 10px; padding: 8px 12px; text-align: center;">
-            <div style="font-size: 10px; font-weight: 700; color: #003366; text-transform: uppercase;">Documentos</div>
-            <div style="font-size: 20px; font-weight: 900; color: #003366;">${formatNumber(classified.length)}</div>
-          </div>
+        <td valign="top" width="44%" align="right">
+          <img src="${logoSrc}" width="136" style="display: block; border: 0; width: 136px; height: auto; margin-left: auto; margin-bottom: 6px;" alt="Provexpress S.A.S." />
+          <div style="font-size: 13.5px; font-weight: 850; color: #003366;">Provexpress S.A.S.</div>
+          <div style="font-size: 11.5px; color: #475569;">NIT: <strong>900.800.595-8</strong></div>
+          <div style="font-size: 11.5px; color: #475569;">Fecha de corte: <strong>${formattedCutoff}</strong></div>
         </td>
       </tr>
     </table>
 
-    <p style="margin: 0 0 12px 0; font-size: 13px; color: #334155; line-height: 1.5;">
-      Estimado equipo de Tesorería y Cuentas por Pagar de <strong>${escapeHtml(empresa)}</strong>,<br/>
-      Reciban un cordial saludo de <strong>Provexpress S.A.S.</strong> Con el propósito de facilitar su programación de pagos y conciliación contable, compartimos el estado actualizado de sus facturas pendientes clasificadas en <strong>Al Día</strong>, <strong>Por Vencer (próximos 15 días)</strong> y <strong>En Mora</strong>:
-    </p>
-
     ${renderCustomNoteBanner(customNote)}
 
-    <!-- 4 TARJETAS KPI PARA EL CLIENTE -->
+    <!-- 2. 4 TARJETAS RESUMEN DE ESTADO DE CUENTA (TOTAL · AL DÍA · POR VENCER · MORA) -->
     <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="margin-bottom: 18px;">
       <tr>
         <td width="25%" valign="top" class="kpi-cell" style="padding-right: 8px;">
-          <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color: #F8FAFC; border: 1.5px solid #CBD5E1; border-radius: 12px; padding: 12px;">
-            <tr><td style="font-size: 10.5px; font-weight: 750; color: #475569; text-transform: uppercase;">Total por Pagar</td></tr>
+          <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color: #F8FAFC; border: 1.5px solid #CBD5E1; border-radius: 12px; padding: 12px; text-align: center;">
+            <tr><td style="font-size: 11px; font-weight: 800; color: #003366; text-transform: uppercase;">Total Cartera</td></tr>
             <tr><td style="font-size: 16.5px; font-weight: 900; color: #003366; padding-top: 6px;">${formatCurrency(saldoTotal)}</td></tr>
             <tr><td style="font-size: 10.5px; color: #64748B; padding-top: 2px;">${formatNumber(classified.length)} facturas abiertas</td></tr>
           </table>
         </td>
         <td width="25%" valign="top" class="kpi-cell" style="padding-right: 8px;">
-          <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color: #F0FDF4; border: 1.5px solid #BBF7D0; border-radius: 12px; padding: 12px;">
-            <tr><td style="font-size: 10.5px; font-weight: 750; color: #166534; text-transform: uppercase;">🟢 Al Día (&gt; 15d)</td></tr>
+          <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color: #F0FDF4; border: 1.5px solid #BBF7D0; border-radius: 12px; padding: 12px; text-align: center;">
+            <tr><td style="font-size: 11px; font-weight: 800; color: #166534; text-transform: uppercase;">Al Día (&gt; 15 días)</td></tr>
             <tr><td style="font-size: 16.5px; font-weight: 900; color: #15803D; padding-top: 6px;">${formatCurrency(saldoAlDia)}</td></tr>
             <tr><td style="font-size: 10.5px; color: #166534; padding-top: 2px;">${formatNumber(countAlDia)} facturas corrientes</td></tr>
           </table>
         </td>
         <td width="25%" valign="top" class="kpi-cell" style="padding-right: 8px;">
-          <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color: #FFFBEB; border: 1.5px solid #FDE68A; border-radius: 12px; padding: 12px;">
-            <tr><td style="font-size: 10.5px; font-weight: 750; color: #92400E; text-transform: uppercase;">🟡 Por Vencer (≤ 15d)</td></tr>
+          <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color: #FFFBEB; border: 1.5px solid #FDE68A; border-radius: 12px; padding: 12px; text-align: center;">
+            <tr><td style="font-size: 11px; font-weight: 800; color: #92400E; text-transform: uppercase;">Por Vencer (≤ 15d)</td></tr>
             <tr><td style="font-size: 16.5px; font-weight: 900; color: #B45309; padding-top: 6px;">${formatCurrency(saldoPorVencer)}</td></tr>
-            <tr><td style="font-size: 10.5px; color: #92400E; padding-top: 2px;">${formatNumber(countPorVencer)} para programar pago</td></tr>
+            <tr><td style="font-size: 10.5px; color: #92400E; padding-top: 2px;">${formatNumber(countPorVencer)} para programar</td></tr>
           </table>
         </td>
         <td width="25%" valign="top" class="kpi-cell">
-          <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color: ${saldoMora > 0 ? '#FEF2F2' : '#F8FAFC'}; border: 1.5px solid ${saldoMora > 0 ? '#FECACA' : '#E2E8F0'}; border-radius: 12px; padding: 12px;">
-            <tr><td style="font-size: 10.5px; font-weight: 750; color: ${saldoMora > 0 ? '#991B1B' : '#64748B'}; text-transform: uppercase;">🔴 En Mora</td></tr>
+          <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color: ${saldoMora > 0 ? '#FEF2F2' : '#F8FAFC'}; border: 1.5px solid ${saldoMora > 0 ? '#FECACA' : '#E2E8F0'}; border-radius: 12px; padding: 12px; text-align: center;">
+            <tr><td style="font-size: 11px; font-weight: 800; color: ${saldoMora > 0 ? '#991B1B' : '#64748B'}; text-transform: uppercase;">Total Vencido</td></tr>
             <tr><td style="font-size: 16.5px; font-weight: 900; color: ${saldoMora > 0 ? '#B91C1C' : '#64748B'}; padding-top: 6px;">${formatCurrency(saldoMora)}</td></tr>
-            <tr><td style="font-size: 10.5px; color: ${saldoMora > 0 ? '#991B1B' : '#64748B'}; padding-top: 2px;">${formatNumber(countMora)} facturas vencidas</td></tr>
+            <tr><td style="font-size: 10.5px; color: ${saldoMora > 0 ? '#991B1B' : '#64748B'}; padding-top: 2px;">${formatNumber(countMora)} facturas en mora</td></tr>
           </table>
         </td>
       </tr>
     </table>
 
-    <!-- TABLA DETALLADA DE FACTURAS -->
-    <div style="font-size: 14px; font-weight: 850; color: #0F172A; margin-bottom: 8px;">
-      Detalle de Facturas Abiertas (Ordenadas por Prioridad de Vencimiento)
-    </div>
+    <!-- 3. DEPARTAMENTO DE CARTERA (CONTACTOS DIRECTOS PROVEXPRESS) -->
+    <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; padding: 14px 18px; margin-bottom: 18px;">
+      <tr>
+        <td colspan="3" style="padding-bottom: 10px; border-bottom: 1px solid #E2E8F0;">
+          <strong style="font-size: 13.5px; color: #003366;">Departamento de Cartera</strong>
+          <span style="font-size: 12px; color: #475569; margin-left: 10px;">Teléfono: <strong>601 518 5099</strong></span>
+        </td>
+      </tr>
+      <tr>
+        <td width="34%" valign="top" style="padding-top: 10px; padding-right: 10px;">
+          <div style="font-size: 12.5px; font-weight: 800; color: #0F172A;">Carolina Sánchez</div>
+          <div style="font-size: 11px; color: #475569; margin-top: 2px;">Extensión: <strong>413</strong></div>
+          <div style="font-size: 11.5px; margin-top: 2px;">
+            <a href="mailto:carolina.sanchez@provexpress.com.co" style="color: #003366; text-decoration: underline;">carolina.sanchez@provexpress.com.co</a>
+          </div>
+        </td>
+        <td width="34%" valign="top" style="padding-top: 10px; padding-right: 10px;">
+          <div style="font-size: 12.5px; font-weight: 800; color: #0F172A;">Wilmer Yesid Gualteros</div>
+          <div style="font-size: 11px; color: #475569; margin-top: 2px;">Extensión: <strong>419</strong></div>
+          <div style="font-size: 11.5px; margin-top: 2px;">
+            <a href="mailto:cartera@provexpress.com.co" style="color: #003366; text-decoration: underline;">cartera@provexpress.com.co</a>
+          </div>
+        </td>
+        <td width="32%" valign="top" style="padding-top: 10px;">
+          <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase;">Asesor Comercial</div>
+          <div style="font-size: 12.5px; font-weight: 800; color: #0F172A; margin-top: 2px;">${escapeHtml(asesor)}</div>
+          <div style="font-size: 11px; color: #475569; margin-top: 2px;">Soporte y gestión comercial</div>
+        </td>
+      </tr>
+    </table>
+
+    <!-- 4. TABLA DE DOCUMENTOS PENDIENTES -->
     <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="border: 1px solid #CBD5E1; border-radius: 10px; overflow: hidden; border-collapse: separate; border-spacing: 0;">
       <thead>
         <tr bgcolor="#003366" style="background-color: #003366; color: #FFFFFF;">
-          <th bgcolor="#003366" style="background-color: #003366; color: #FFFFFF; padding: 10px 12px; text-align: left; font-size: 11px; font-weight: 700;">No. Factura</th>
-          <th bgcolor="#003366" style="background-color: #003366; color: #FFFFFF; padding: 10px 10px; text-align: center; font-size: 11px; font-weight: 700;">Fecha Emisión</th>
-          <th bgcolor="#003366" style="background-color: #003366; color: #FFFFFF; padding: 10px 10px; text-align: center; font-size: 11px; font-weight: 700;">Fecha Vencimiento</th>
-          <th bgcolor="#003366" style="background-color: #003366; color: #FFFFFF; padding: 10px 10px; text-align: center; font-size: 11px; font-weight: 700;">Estado</th>
-          <th bgcolor="#003366" style="background-color: #003366; color: #FFFFFF; padding: 10px 12px; text-align: right; font-size: 11px; font-weight: 700;">Saldo ($ COP)</th>
+          <th bgcolor="#003366" style="background-color: #003366; color: #FFFFFF; padding: 11px 14px; text-align: left; font-size: 12px; font-weight: 700;">Documento</th>
+          <th bgcolor="#003366" style="background-color: #003366; color: #FFFFFF; padding: 11px 10px; text-align: center; font-size: 12px; font-weight: 700;">Plazo</th>
+          <th bgcolor="#003366" style="background-color: #003366; color: #FFFFFF; padding: 11px 10px; text-align: center; font-size: 12px; font-weight: 700;">Estado</th>
+          <th bgcolor="#003366" style="background-color: #003366; color: #FFFFFF; padding: 11px 14px; text-align: right; font-size: 12px; font-weight: 700;">Saldo ($ COP)</th>
         </tr>
       </thead>
       <tbody style="background-color: #FFFFFF;">
         ${rowsHtml}
-        <tr style="background-color: #F1F5F9; border-top: 2px solid #CBD5E1;">
-          <td colspan="4" style="padding: 10px 12px; font-weight: 900; font-size: 12.5px; color: #0F172A;">TOTAL SALDO PENDIENTE</td>
-          <td style="padding: 10px 12px; text-align: right; font-weight: 900; font-size: 13.5px; color: #003366;">${formatCurrency(saldoTotal)}</td>
-        </tr>
       </tbody>
+    </table>
+
+    <!-- BLOQUE DESTACADO TOTAL DEUDA (ESTILO ESTADO DE CUENTA) -->
+    <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="margin-top: 10px; margin-bottom: 14px;">
+      <tr>
+        <td align="right">
+          <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="border-collapse: collapse;">
+            <tr>
+              <td style="padding: 9px 16px; font-size: 13.5px; font-weight: 800; color: #0F172A;">Total Deuda:</td>
+              <td bgcolor="#003366" style="background-color: #003366; color: #FFFFFF; padding: 9px 20px; border-radius: 8px; font-size: 15.5px; font-weight: 900; text-align: right; white-space: nowrap;">
+                ${formatCurrency(saldoTotal)}
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
     </table>
     ${
       remainingCount > 0
-        ? `<div style="font-size: 11px; color: #64748B; margin-top: 6px;">* Se muestran las 25 facturas prioritarias. Las <strong>${remainingCount}</strong> facturas adicionales se encuentran en el Excel adjunto.</div>`
+        ? `<div style="font-size: 11px; color: #64748B; margin-bottom: 12px;">* Se muestran las 25 facturas prioritarias. Las <strong>${remainingCount}</strong> facturas adicionales se encuentran en el Excel adjunto.</div>`
         : ''
     }
 
+    <!-- 5. BANNER OFICIAL DE MEDIOS DE PAGO PROVEXPRESS (BBVA · BANCOLOMBIA · BOGOTÁ · BRE-B · WOMPI · PSE · BOLD · QR) -->
+    <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="margin-top: 14px; margin-bottom: 10px;">
+      <tr>
+        <td align="center">
+          <a href="https://checkout.wompi.co/l/VPOS_rCVLvY" target="_blank" style="text-decoration: none; display: block;">
+            <img src="${bannerPagosSrc}" width="900" style="display: block; width: 100%; max-width: 900px; height: auto; border-radius: 12px; border: 0;" alt="Medios de pago Provexpress SAS: BBVA 0833024771, Bancolombia 69875586709, Banco de Bogotá 500021126, Bre-B 0041004623, Wompi, PSE, Bold y Código QR" />
+          </a>
+        </td>
+      </tr>
+      <tr>
+        <td align="center" style="padding-top: 10px;">
+          <a href="https://checkout.wompi.co/l/VPOS_rCVLvY" target="_blank" style="display: inline-block; background-color: #003366; color: #FFFFFF; text-decoration: none; padding: 9px 20px; border-radius: 8px; font-size: 12.5px; font-weight: 800;">
+            💳 Pagar en línea por Wompi / PSE →
+          </a>
+          <div style="font-size: 11px; color: #475569; margin-top: 8px; line-height: 1.45;">
+            <strong>Cuentas Corrientes Provexpress S.A.S. (NIT 900.800.595-8):</strong>
+            BBVA No. <strong>0833024771</strong> &nbsp;·&nbsp;
+            Bancolombia No. <strong>69875586709</strong> &nbsp;·&nbsp;
+            Banco de Bogotá No. <strong>500021126</strong> &nbsp;·&nbsp;
+            Llave Bre-B: <strong>0041004623</strong>
+          </div>
+          <div style="font-size: 11px; margin-top: 4px;">
+            Link de pago Wompi: <a href="https://checkout.wompi.co/l/VPOS_rCVLvY" target="_blank" style="color: #1E40AF; text-decoration: underline;">https://checkout.wompi.co/l/VPOS_rCVLvY</a>
+          </div>
+        </td>
+      </tr>
+    </table>
+
     ${renderExcelAttachmentBanner(
       `Estado_Cuenta_${empresa.replace(/[^a-zA-Z0-9]+/g, '_').slice(0, 35)}.xlsx`,
-      `Adjuntamos el archivo Excel con el detalle completo de sus documentos pendientes para facilitar su conciliación.`
+      `Adjuntamos el archivo Excel con el detalle completo de sus documentos pendientes para facilitar su conciliación contable.`
     )}
 
-    <!-- BLOQUE DE INFORMACIÓN DE PAGO Y CONTACTO -->
-    <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="background-color: #F0F7FF; border: 1.5px solid #BFDBFE; border-radius: 12px; padding: 14px 18px; margin-top: 12px;">
+    <!-- 6. NOTA INFORMATIVA Y PIE DE PÁGINA FORMAL -->
+    <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="border-top: 1px solid #E2E8F0; padding-top: 14px; margin-top: 12px;">
       <tr>
-        <td style="font-size: 12px; color: #1E3A8A; line-height: 1.55;">
-          <strong>Confirmación de pagos y soporte de tesorería:</strong><br/>
-          Si ya realizó el pago de alguna de estas facturas, le agradecemos enviarnos el comprobante de transferencia a <strong>c.estrategica@provexpress.com.co</strong> y <strong>gestion@provexpress.com.co</strong> para aplicarlo de inmediato.<br/>
-          Ejecutivo Comercial asignado: <strong>${escapeHtml(asesor)}</strong>.
+        <td style="font-size: 11.5px; color: #475569; line-height: 1.55;">
+          La información contenida en este correo está basada en los registros de nuestra base de datos. Si tiene alguna duda o inquietud con alguno de los valores o documentos aquí expresados, por favor no dude en comunicarse con el Departamento de Cartera (<strong>601 518 5099 Ext. 413 / 419</strong>) para que su consulta sea atendida de inmediato.<br/>
+          <strong>Por favor, si usted ya realizó el pago, envíenos el soporte de transferencia a cartera@provexpress.com.co y carolina.sanchez@provexpress.com.co.</strong>
+        </td>
+      </tr>
+    </table>
+
+    <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#003366" style="background-color: #003366; color: #FFFFFF; border-radius: 10px; padding: 12px 18px; margin-top: 14px;">
+      <tr>
+        <td style="font-size: 11.5px; color: #E2E8F0;">
+          <strong style="color: #FFFFFF;">Provexpress S.A.S.</strong> · NIT 900.800.595-8 · Departamento de Cartera y Tesorería
+        </td>
+        <td align="right" style="font-size: 11px; color: #BFDBFE;">
+          Tel: 601 518 5099 · Bogotá D.C., Colombia
         </td>
       </tr>
     </table>

@@ -242,15 +242,15 @@ export function TopbarNav({ view, onSelectView, counts }: Props) {
         );
       })}
 
-      {/* Acceso directo 1-clic a Informe Germán */}
+      {/* Acceso directo 1-clic a Informe Semanal */}
       <button
         type="button"
         className={`grouped-nav-trigger direct-executive ${view === 'informe_german' ? 'active' : ''}`}
         onClick={() => handleChoose('informe_german')}
-        title="Informe Germán: Proyección de recaudo, Tesorería, CxP por edades y Gestión Crítica"
+        title="Informe Semanal: Proyección de recaudo, Tesorería, CxP por edades y Gestión Crítica"
       >
         <FileSpreadsheet size={15} />
-        <span className="grouped-nav-label">Informe Germán</span>
+        <span className="grouped-nav-label">Informe Semanal</span>
         <span className="nav-tab-badge blue">Gerencial</span>
       </button>
     </nav>
