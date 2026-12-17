@@ -721,7 +721,7 @@ export function ClientesView({
           </span>
         </div>
 
-        <div style={{ overflowX: 'auto', maxHeight: '72vh' }}>
+        <div className="custom-scroll" style={{ overflowX: 'auto', maxHeight: '72vh' }}>
           <table className="cartera-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead style={{ position: 'sticky', top: 0, zIndex: 5, backgroundColor: '#f8fafc' }}>
               <tr style={{ backgroundColor: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>

@@ -114,7 +114,7 @@ export function CarteraTable({ records, onSelectRecord, onExportExcel }: Props) 
         </div>
       </div>
 
-      <div className="data-table-container">
+      <div className="data-table-container custom-scroll">
         <table className="table">
           <thead>
             <tr>

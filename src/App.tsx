@@ -51,6 +51,7 @@ import { LISTA_DIRECTORES } from './lib/commercialDirectory';
 import { AgingCards } from './components/AgingCards';
 import { ActividadDelDiaWidget } from './components/ActividadDelDiaWidget';
 import { WelcomeScreen } from './components/WelcomeScreen';
+import { ScrollToTopButton } from './components/ScrollToTopButton';
 
 // Carga diferida (React.lazy) para mantener el arranque ultrarrápido (< 200 KB)
 const CarteraCharts = lazy(() => import('./components/CarteraCharts').then((m) => ({ default: m.CarteraCharts })));
@@ -196,6 +197,7 @@ export function App() {
     try {
       sessionStorage.setItem('cartera_view', newView);
       window.location.hash = newView;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (_) {}
   };
 
@@ -1282,7 +1284,8 @@ export function App() {
         )}
       </main>
 
-      {/* 5. MODALES INTERACTIVOS */}
+      {/* 5. MODALES INTERACTIVOS Y BOTÓN FLOTANTE SUBIR */}
+      <ScrollToTopButton />
       <Suspense fallback={null}>
         {selectedInvoice && (
           <InvoiceDetailModal

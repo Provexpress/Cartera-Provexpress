@@ -784,6 +784,30 @@ export function InformeGermanView({ carteraData, onSelectRecord }: Props) {
         </div>
       </div>
 
+      {/* BARRA RÁPIDA DE SALTO ENTRE BLOQUES (STICKY QUICK-NAV) */}
+      <nav className="german-quick-nav custom-scroll" aria-label="Navegación rápida Informe Germán">
+        <span style={{ fontSize: 11, fontWeight: 800, color: '#64748b', textTransform: 'uppercase', marginRight: 4, flexShrink: 0 }}>
+          Ir a:
+        </span>
+        {[
+          { id: 'german-b1', label: '1. Proyección Mora' },
+          { id: 'german-b2', label: '2. Semanal & Bono' },
+          { id: 'german-b3', label: '3. Mensual 26 vs 25' },
+          { id: 'german-b4', label: '4. Tesorería & CxP' },
+          { id: 'german-b5', label: '5. Brecha & E-Comm' },
+          { id: 'german-b6', label: '6. Plazos Crédito' },
+          { id: 'german-b7', label: `7. Críticos (+60 / +$20M)` },
+        ].map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
+
       {/* RESUMEN KPI SUPERIOR */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
         <div className="aging-card" style={{ padding: '15px 18px', borderColor: '#bfdbfe', backgroundColor: '#f8fbff' }}>
@@ -864,7 +888,7 @@ export function InformeGermanView({ carteraData, onSelectRecord }: Props) {
       {/* ===================================================================== */}
       {/* BLOQUE 1: PROYECCIÓN DE RECAUDO POR MORA (30–180 días)                */}
       {/* ===================================================================== */}
-      <section className="table-card" style={{ borderRadius: 14, border: '1px solid #e2e8f0', backgroundColor: '#ffffff', overflow: 'hidden' }}>
+      <section id="german-b1" className="table-card" style={{ borderRadius: 14, border: '1px solid #e2e8f0', backgroundColor: '#ffffff', overflow: 'hidden', scrollMarginTop: 155 }}>
         <div
           style={{
             padding: '14px 20px',
@@ -994,7 +1018,7 @@ export function InformeGermanView({ carteraData, onSelectRecord }: Props) {
       {/* ===================================================================== */}
       {/* BLOQUE 2: RECAUDO SEMANAL Y META BONO                                 */}
       {/* ===================================================================== */}
-      <section className="table-card" style={{ borderRadius: 14, border: '1px solid #e2e8f0', backgroundColor: '#ffffff', overflow: 'hidden' }}>
+      <section id="german-b2" className="table-card" style={{ borderRadius: 14, border: '1px solid #e2e8f0', backgroundColor: '#ffffff', overflow: 'hidden', scrollMarginTop: 155 }}>
         <div
           style={{
             padding: '14px 20px',
@@ -1161,7 +1185,7 @@ export function InformeGermanView({ carteraData, onSelectRecord }: Props) {
       {/* ===================================================================== */}
       {/* BLOQUE 3: RECAUDO MENSUAL 2026 vs 2025 (GERMAN + Hoja1)               */}
       {/* ===================================================================== */}
-      <section className="table-card" style={{ borderRadius: 14, border: '1px solid #e2e8f0', backgroundColor: '#ffffff', overflow: 'hidden' }}>
+      <section id="german-b3" className="table-card" style={{ borderRadius: 14, border: '1px solid #e2e8f0', backgroundColor: '#ffffff', overflow: 'hidden', scrollMarginTop: 155 }}>
         <div
           style={{
             padding: '14px 20px',
@@ -1185,7 +1209,7 @@ export function InformeGermanView({ carteraData, onSelectRecord }: Props) {
           </span>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 18, padding: 18 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(380px, 100%), 1fr))', gap: 18, padding: 18 }}>
           <div style={{ height: 320 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={monthlyComparison.rows} margin={{ top: 10, right: 16, left: 8, bottom: 5 }}>
@@ -1259,7 +1283,7 @@ export function InformeGermanView({ carteraData, onSelectRecord }: Props) {
       {/* ===================================================================== */}
       {/* BLOQUE 4: PROYECCIÓN TESORERÍA (LISBERTH), BANCOS Y CXP POR EDADES    */}
       {/* ===================================================================== */}
-      <section className="table-card" style={{ borderRadius: 14, border: '1px solid #e2e8f0', backgroundColor: '#ffffff', overflow: 'hidden' }}>
+      <section id="german-b4" className="table-card" style={{ borderRadius: 14, border: '1px solid #e2e8f0', backgroundColor: '#ffffff', overflow: 'hidden', scrollMarginTop: 155 }}>
         <div
           style={{
             padding: '14px 20px',
@@ -1303,7 +1327,7 @@ export function InformeGermanView({ carteraData, onSelectRecord }: Props) {
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 18, padding: 18 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))', gap: 18, padding: 18 }}>
           {/* SUBPANEL 4A: PROYECCIÓN TESORERÍA 2 SEMANAS + DISPONIBLE BANCOS */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ border: '1px solid #e2e8f0', borderRadius: 10, overflow: 'hidden' }}>
@@ -1497,9 +1521,9 @@ export function InformeGermanView({ carteraData, onSelectRecord }: Props) {
       {/* ===================================================================== */}
       {/* BLOQUE 5 & BLOQUE 6: E-COMMERCE, CRUCE % CARTERA Y PLAZO DE CRÉDITO   */}
       {/* ===================================================================== */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 18 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(420px, 100%), 1fr))', gap: 18 }}>
         {/* BLOQUE 5: CRUCE % CARTERA + E-COMMERCE */}
-        <section className="table-card" style={{ borderRadius: 14, border: '1px solid #e2e8f0', backgroundColor: '#ffffff', overflow: 'hidden' }}>
+        <section id="german-b5" className="table-card" style={{ borderRadius: 14, border: '1px solid #e2e8f0', backgroundColor: '#ffffff', overflow: 'hidden', scrollMarginTop: 155 }}>
           <div style={{ padding: '14px 18px', backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: 8 }}>
             <ShoppingCart size={17} color="#003366" />
             <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: '#0f172a' }}>
@@ -1613,7 +1637,7 @@ export function InformeGermanView({ carteraData, onSelectRecord }: Props) {
         </section>
 
         {/* BLOQUE 6: DISTRIBUCIÓN POR PLAZO DE CRÉDITO */}
-        <section className="table-card" style={{ borderRadius: 14, border: '1px solid #e2e8f0', backgroundColor: '#ffffff', overflow: 'hidden' }}>
+        <section id="german-b6" className="table-card" style={{ borderRadius: 14, border: '1px solid #e2e8f0', backgroundColor: '#ffffff', overflow: 'hidden', scrollMarginTop: 155 }}>
           <div
             style={{
               padding: '14px 18px',
@@ -1672,7 +1696,7 @@ export function InformeGermanView({ carteraData, onSelectRecord }: Props) {
       {/* ===================================================================== */}
       {/* BLOQUE 7: GESTIÓN CRÍTICA (+60 días y +$20M) + CONTACTOS Y RECORDAT.  */}
       {/* ===================================================================== */}
-      <section className="table-card" style={{ borderRadius: 14, border: '1px solid #e2e8f0', backgroundColor: '#ffffff', overflow: 'hidden' }}>
+      <section id="german-b7" className="table-card" style={{ borderRadius: 14, border: '1px solid #e2e8f0', backgroundColor: '#ffffff', overflow: 'hidden', scrollMarginTop: 155 }}>
         <div
           style={{
             padding: '14px 20px',
@@ -1732,7 +1756,7 @@ export function InformeGermanView({ carteraData, onSelectRecord }: Props) {
           </div>
         </div>
 
-        <div style={{ overflowX: 'auto', maxHeight: '60vh' }}>
+        <div className="custom-scroll" style={{ overflowX: 'auto', maxHeight: '60vh' }}>
           <table className="cartera-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
             <thead style={{ position: 'sticky', top: 0, zIndex: 3 }}>
               <tr style={{ backgroundColor: '#003366', color: '#ffffff' }}>

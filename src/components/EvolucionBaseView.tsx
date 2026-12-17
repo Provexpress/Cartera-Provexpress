@@ -1,16 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-  LabelList,
-} from 'recharts';
-import {
   TrendingUp,
   CalendarRange,
   Calendar,
@@ -26,8 +15,6 @@ import {
   Building2,
   AlertTriangle,
   RotateCcw,
-  ChevronDown,
-  ChevronUp,
 } from 'lucide-react';
 import type { CarteraRecord, ReciboCajaRecord, AgeBucketKey } from '../types';
 import {
@@ -39,9 +26,16 @@ import {
   buildInvoiceTotalPaidMap,
   computeCarteraMetrics,
 } from '../lib/carteraApi';
+import {
+  formatCutoffShort,
+  formatCutoffText,
+  getAvailableCohortMonths,
+} from '../lib/cohortMetrics';
 import { LISTA_DIRECTORES } from '../lib/commercialDirectory';
 import { AgingCards } from './AgingCards';
 import { CarteraCharts } from './CarteraCharts';
+import { CohortEvolutionChart } from './CohortEvolutionChart';
+import { MonthTimelineHeader } from './MonthTimelineHeader';
 
 interface Props {
   records: CarteraRecord[];
@@ -69,24 +63,6 @@ interface CohortPoint {
   dailyDeltaPct: number;
 }
 
-function formatCutoffText(iso: string): string {
-  if (!iso) return '';
-  const parts = iso.split('-');
-  if (parts.length < 3) return iso;
-  const y = parts[0];
-  const m = parseInt(parts[1], 10);
-  const d = parseInt(parts[2], 10);
-  const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  return `${d} de ${months[m - 1] || m} de ${y}`;
-}
-
-function formatCutoffShort(iso: string): string {
-  if (!iso) return '';
-  const parts = iso.split('-');
-  if (parts.length < 3) return iso;
-  return `${parts[2]}/${parts[1]}`;
-}
-
 export function EvolucionBaseView({
   records,
   recibos,
@@ -106,7 +82,6 @@ export function EvolucionBaseView({
   );
   const [selectedBaseAging, setSelectedBaseAging] = useState<AgeBucketKey | 'CRITICO_30' | 'all'>('all');
   const [reciboDateCriterion, setReciboDateCriterion] = useState<'fecha_recibo' | 'fecha_recaudo'>('fecha_recibo');
-  const [chartMode, setChartMode] = useState<'both' | 'money' | 'docs'>('both');
   const [isExportingExcel, setIsExportingExcel] = useState(false);
   const [isDayCardsExpanded, setIsDayCardsExpanded] = useState(false);
 
@@ -175,6 +150,7 @@ export function EvolucionBaseView({
   // Corte más reciente (idéntico a Remisiones: por defecto hoy o último día)
   const latestCutoffDate = cohortDates.length ? cohortDates[cohortDates.length - 1] : todayStr;
   const [selectedCutoff, setSelectedCutoff] = useState<string>(latestCutoffDate);
+  const [selectedCardsMonth, setSelectedCardsMonth] = useState<string>(() => latestCutoffDate.slice(0, 7));
 
   // Mantener actualizado al corte más reciente al iniciar o si cohortDates cambia
   useEffect(() => {
@@ -182,6 +158,12 @@ export function EvolucionBaseView({
       setSelectedCutoff(latestCutoffDate);
     }
   }, [latestCutoffDate, selectedCutoff, fechaBase]);
+
+  useEffect(() => {
+    if (selectedCutoff) {
+      setSelectedCardsMonth(selectedCutoff.slice(0, 7));
+    }
+  }, [selectedCutoff]);
 
   // Construcción de la Serie de Desmonte (Idéntico a Remisiones)
   const cohortSeries: CohortPoint[] = useMemo(() => {
@@ -253,6 +235,11 @@ export function EvolucionBaseView({
 
   const latestPoint = cohortSeries[cohortSeries.length - 1] || initialPoint;
   const currentCohortPoint = cohortSeries.find((c) => c.cutoff === selectedCutoff) || latestPoint;
+  const availableMonths = useMemo(() => getAvailableCohortMonths(cohortSeries), [cohortSeries]);
+  const activeMonthSeries = useMemo(() => {
+    const key = selectedCardsMonth || latestCutoffDate.slice(0, 7);
+    return cohortSeries.filter((pt) => pt.cutoff.slice(0, 7) === key).reverse();
+  }, [cohortSeries, selectedCardsMonth, latestCutoffDate]);
 
   // ─── 3. FACTURAS ABIERTAS FILTRADAS DE LA BASE ──────────────────────────────
   const filteredOpenInvoices = useMemo(() => {
@@ -569,198 +556,33 @@ export function EvolucionBaseView({
           </div>
         </div>
 
-        {/* 1.2 Gráfico Dual-Axis de Desmonte Corte a Corte */}
-        <div style={{ marginTop: 20, marginBottom: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: '#1d1d1f' }}>
-              Evolución Gráfica del Desmonte Corte a Corte
-            </span>
-            <div className="evolution-chart-type-pill">
-              <button
-                type="button"
-                className={chartMode === 'both' ? 'active' : ''}
-                onClick={() => setChartMode('both')}
-              >
-                Ambos
-              </button>
-              <button
-                type="button"
-                className={chartMode === 'money' ? 'active' : ''}
-                onClick={() => setChartMode('money')}
-              >
-                Solo Dinero ($)
-              </button>
-              <button
-                type="button"
-                className={chartMode === 'docs' ? 'active' : ''}
-                onClick={() => setChartMode('docs')}
-              >
-                Solo Facturas (#)
-              </button>
-            </div>
-          </div>
+        {/* 1.2 GRÁFICA DE EVOLUCIÓN CON GRANULARIDAD MES / SEMANA / 15D / DIARIO POR MES */}
+        <CohortEvolutionChart
+          series={cohortSeries}
+          selectedCutoff={selectedCutoff}
+          onSelectCutoff={setSelectedCutoff}
+          title="Evolución Gráfica del Desmonte Corte a Corte (Base 06/10)"
+        />
 
-          <ResponsiveContainer width="100%" height={260}>
-            <BarChart
-              data={cohortSeries}
-              margin={{ top: 20, right: 30, left: 10, bottom: 4 }}
-              barGap={6}
-            >
-              <CartesianGrid stroke="#ededf0" vertical={false} strokeDasharray="3 3" />
-              <XAxis
-                dataKey="cutoff"
-                tickFormatter={(val) => formatCutoffShort(val)}
-                tickLine={false}
-                axisLine={{ stroke: '#e5e5ea' }}
-                tick={{ fontSize: 11, fill: '#636366' }}
-              />
+        {/* 1.3 TARJETAS DE SEGUIMIENTO AGRUPADAS POR MES CON SCROLL ACOTADO */}
+        <MonthTimelineHeader
+          months={availableMonths}
+          selectedMonthKey={selectedCardsMonth}
+          onSelectMonth={(monthKey, latestInMonth) => {
+            setSelectedCardsMonth(monthKey);
+            setSelectedCutoff(latestInMonth);
+            setIsDayCardsExpanded(true);
+          }}
+          totalDatesCount={cohortSeries.length}
+          visibleMonthCount={activeMonthSeries.length}
+          selectedCutoff={selectedCutoff}
+          isExpanded={isDayCardsExpanded}
+          onToggleExpanded={() => setIsDayCardsExpanded((v) => !v)}
+        />
 
-              {(chartMode === 'both' || chartMode === 'money') && (
-                <YAxis
-                  yAxisId="moneyAxis"
-                  orientation="left"
-                  tickFormatter={(val) => formatCompactCurrency(val)}
-                  tickLine={false}
-                  axisLine={false}
-                  width={76}
-                  tick={{ fontSize: 11, fill: '#0071e3', fontWeight: 650 }}
-                />
-              )}
-
-              {(chartMode === 'both' || chartMode === 'docs') && (
-                <YAxis
-                  yAxisId="docsAxis"
-                  orientation={chartMode === 'both' ? 'right' : 'left'}
-                  tickFormatter={(val) => `${formatNumber(val)} f.`}
-                  tickLine={false}
-                  axisLine={false}
-                  width={72}
-                  tick={{ fontSize: 11, fill: '#7928ca', fontWeight: 650 }}
-                />
-              )}
-
-              <Tooltip
-                content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null;
-                  const pt = payload[0].payload as CohortPoint;
-                  return (
-                    <div style={{ background: '#fff', border: '1px solid #e5e5ea', borderRadius: 10, padding: '10px 14px', boxShadow: '0 4px 14px rgba(0,0,0,0.1)' }}>
-                      <strong style={{ fontSize: 12.5, color: '#1d1d1f', display: 'block', marginBottom: 4 }}>
-                        Corte al {formatCutoffText(pt.cutoff)}
-                      </strong>
-                      <div style={{ fontSize: 11, color: '#0071e3', fontWeight: 700 }}>
-                        Saldo restante: {formatCurrency(pt.stillOpenPending)}
-                      </div>
-                      <div style={{ fontSize: 11, color: '#7928ca', fontWeight: 700 }}>
-                        Facturas abiertas: {formatNumber(pt.stillOpenCount)}
-                      </div>
-                      <div style={{ fontSize: 11, color: '#15803d', fontWeight: 700, marginTop: 4, borderTop: '1px solid #ededf0', paddingTop: 4 }}>
-                        Recaudado total: -{formatCurrency(pt.withdrawnPending)} ({formatPercent(pt.recoveryPct * 100)})
-                      </div>
-                      <div style={{ fontSize: 11, color: '#15803d' }}>
-                        Facturas recaudadas: -{formatNumber(pt.withdrawnCount)}
-                      </div>
-                    </div>
-                  );
-                }}
-              />
-
-              {(chartMode === 'both' || chartMode === 'money') && (
-                <Bar
-                  yAxisId="moneyAxis"
-                  dataKey="stillOpenPending"
-                  name="Saldo en Dinero ($)"
-                  radius={[6, 6, 0, 0]}
-                  maxBarSize={44}
-                  cursor="pointer"
-                >
-                  <LabelList
-                    dataKey="stillOpenPending"
-                    position="top"
-                    formatter={(val: any) => formatCompactCurrency(Number(val))}
-                    style={{ fontSize: '10px', fontWeight: 700, fill: '#0071e3' }}
-                  />
-                  {cohortSeries.map((entry) => (
-                    <Cell
-                      key={`money-${entry.cutoff}`}
-                      fill={entry.cutoff === selectedCutoff ? '#0071e3' : '#8ac2ff'}
-                      onClick={() => setSelectedCutoff(entry.cutoff)}
-                    />
-                  ))}
-                </Bar>
-              )}
-
-              {(chartMode === 'both' || chartMode === 'docs') && (
-                <Bar
-                  yAxisId="docsAxis"
-                  dataKey="stillOpenCount"
-                  name="Facturas Restantes (#)"
-                  radius={[6, 6, 0, 0]}
-                  maxBarSize={44}
-                  cursor="pointer"
-                >
-                  <LabelList
-                    dataKey="stillOpenCount"
-                    position="top"
-                    formatter={(val: any) => `${formatNumber(Number(val))} f.`}
-                    style={{ fontSize: '10px', fontWeight: 750, fill: '#7928ca' }}
-                  />
-                  {cohortSeries.map((entry) => (
-                    <Cell
-                      key={`docs-${entry.cutoff}`}
-                      fill={entry.cutoff === selectedCutoff ? '#7928ca' : '#cbb2f5'}
-                      onClick={() => setSelectedCutoff(entry.cutoff)}
-                    />
-                  ))}
-                </Bar>
-              )}
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        {/* 1.3 Tarjetas Día a Día (Seguimiento Cronológico) Desplegable */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, padding: '4px 2px', flexWrap: 'wrap', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '13px', fontWeight: 700, color: '#334155' }}>
-              Tarjetas de Seguimiento Diario ({cohortSeries.length} fechas)
-            </span>
-            <span style={{ fontSize: '11px', color: '#64748b', background: '#f1f5f9', padding: '2px 8px', borderRadius: 12, fontWeight: 600 }}>
-              {isDayCardsExpanded ? `Mostrando todas las ${cohortSeries.length} fechas` : `Mostrando fecha activa (${formatCutoffText(selectedCutoff)})`}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsDayCardsExpanded(!isDayCardsExpanded)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: '12px',
-              fontWeight: 600,
-              padding: '6px 14px',
-              borderRadius: 8,
-              background: isDayCardsExpanded ? '#f1f5f9' : '#eff6ff',
-              color: isDayCardsExpanded ? '#475569' : '#1d4ed8',
-              border: `1px solid ${isDayCardsExpanded ? '#cbd5e1' : '#bfdbfe'}`,
-              cursor: 'pointer',
-              transition: 'all 0.15s ease',
-            }}
-          >
-            {isDayCardsExpanded ? (
-              <>
-                <ChevronUp size={15} /> Colapsar historial a 1 día
-              </>
-            ) : (
-              <>
-                <ChevronDown size={15} /> Desplegar todas las fechas ({cohortSeries.length})
-              </>
-            )}
-          </button>
-        </div>
-
-        <div className="mgmt-day-cards-list">
+        <div className={`mgmt-day-cards-list ${isDayCardsExpanded ? 'mgmt-day-cards-scroll custom-scroll' : ''}`}>
           {(isDayCardsExpanded
-            ? cohortSeries
+            ? activeMonthSeries
             : cohortSeries.filter((pt) => pt.cutoff === selectedCutoff).length > 0
               ? cohortSeries.filter((pt) => pt.cutoff === selectedCutoff)
               : cohortSeries.slice(-1)
@@ -872,53 +694,6 @@ export function EvolucionBaseView({
             );
           })}
         </div>
-
-        {/* Botón inferior para colapsar o expandir según estado */}
-        {!isDayCardsExpanded ? (
-          <div style={{ textAlign: 'center', marginTop: 10 }}>
-            <button
-              type="button"
-              onClick={() => setIsDayCardsExpanded(true)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '8px 16px',
-                fontSize: '12px',
-                fontWeight: 600,
-                color: '#2563eb',
-                background: '#f8fafc',
-                border: '1px dashed #93c5fd',
-                borderRadius: 8,
-                cursor: 'pointer',
-              }}
-            >
-              <ChevronDown size={15} /> Desplegar historial completo ({cohortSeries.length} fechas)
-            </button>
-          </div>
-        ) : (
-          <div style={{ textAlign: 'center', marginTop: 12 }}>
-            <button
-              type="button"
-              onClick={() => setIsDayCardsExpanded(false)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '8px 16px',
-                fontSize: '12px',
-                fontWeight: 600,
-                color: '#475569',
-                background: '#f1f5f9',
-                border: '1px solid #cbd5e1',
-                borderRadius: 8,
-                cursor: 'pointer',
-              }}
-            >
-              <ChevronUp size={15} /> Colapsar historial día a día ▲
-            </button>
-          </div>
-        )}
       </div>
 
       {/* ─── DIAGNÓSTICO DE EDADES Y GRÁFICAS DE LA BASE INICIAL (CORTE 06/10) ─── */}
