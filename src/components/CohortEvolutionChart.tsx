@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart,
   Bar,
@@ -76,9 +76,29 @@ export function CohortEvolutionChart<T extends BaseCohortPoint>({
   const maxLabelsForMode = chartMode === 'both' ? 10 : 14;
   const showBarLabels = chartData.length <= maxLabelsForMode;
 
-  // Si hay más de 14 barras (p. ej. un mes entero con 22 días), habilitar scroll horizontal limpio
-  const needsHorizontalScroll = chartData.length > 14;
-  const minChartWidth = needsHorizontalScroll ? Math.max(760, chartData.length * 62) : undefined;
+  // Si hay más de 14 barras (p. ej. un mes entero con 22 días), garantizar ancho mínimo cómodo
+  // usando width: 100% + minWidth para llenar toda la pantalla en monitores grandes y hacer scroll en pantallas angostas.
+  const needsMinWidth = chartData.length > 14;
+  const minChartWidth = needsMinWidth ? Math.max(760, chartData.length * 62) : undefined;
+
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const [hasOverflow, setHasOverflow] = useState(false);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const checkOverflow = () => {
+      setHasOverflow(el.scrollWidth > el.clientWidth + 4);
+    };
+    checkOverflow();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(checkOverflow);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', checkOverflow);
+    return () => window.removeEventListener('resize', checkOverflow);
+  }, [chartData.length, minChartWidth]);
 
   const handleBarSelect = (entry: AggregatedCohortPoint) => {
     onSelectCutoff(entry.cutoff);
@@ -225,7 +245,7 @@ export function CohortEvolutionChart<T extends BaseCohortPoint>({
               </button>
             );
           })}
-          {needsHorizontalScroll && (
+          {hasOverflow && (
             <span style={{ marginLeft: 'auto', fontSize: 11, color: '#64748b' }}>
               ← Desliza horizontalmente para ver todos los días →
             </span>
@@ -233,16 +253,23 @@ export function CohortEvolutionChart<T extends BaseCohortPoint>({
         </div>
       )}
 
-      {/* Contenedor con scroll horizontal suave solo cuando se requieren muchas barras */}
+      {/* Contenedor full-width en pantallas grandes, con scroll horizontal suave en pantallas angostas */}
       <div
+        ref={scrollContainerRef}
         className="custom-scroll"
         style={{
           width: '100%',
-          overflowX: needsHorizontalScroll ? 'auto' : 'hidden',
-          paddingBottom: needsHorizontalScroll ? 6 : 0,
+          overflowX: 'auto',
+          paddingBottom: hasOverflow ? 6 : 0,
         }}
       >
-        <div style={{ width: minChartWidth ? `${minChartWidth}px` : '100%', height: 280 }}>
+        <div
+          style={{
+            width: '100%',
+            minWidth: minChartWidth ? `${minChartWidth}px` : undefined,
+            height: 280,
+          }}
+        >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={chartData}
